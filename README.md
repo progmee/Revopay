@@ -2,23 +2,21 @@
 
 A lightweight Python library to interact with the Revolut Merchant API.
 
-This library provides a simple and intuitive interface to manage orders, handle currencies, and operate seamlessly in both sandbox and production environments.
-
----
-
 ## Features
 
-- **Client Class**: Manages authentication and API requests.
-- **Order Class**: Facilitates creating, retrieving, and canceling orders.
-- **Currency Support**: Utilizes `iso4217.Currency` for accurate minor unit conversion.
-- **Error Handling**: Custom exceptions (`RevolutAPIException`) for failed requests.
-- **Environment Support**: Easily switch between sandbox and production environments.
+* **Merchant API Integration:** Clean Python wrapper for interacting with Revolut's merchant services.
+* **Webhook Validation:** Includes built-in functions like `validate_webhook` to securely verify incoming requests.
+* **Lightweight Design:** Minimal dependencies and a straightforward setup for seamless integration.
 
----
+## Project Structure
+
+* `pyrevolut/` — Core library package and modules.
+* `setup.py` — Installation and distribution configuration script.
+* `LICENSE` — MIT license terms.
 
 ## Installation
 
-Install via pip:
+You can install the package locally using `setup.py`:
 
 ```bash
-pip install pyrevolut
+pip install .
