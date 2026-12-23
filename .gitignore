@@ -6,6 +6,11 @@ __pycache__/
 # C extensions
 *.so
 
+# Build and test output, redirected here by setup.cfg. The directory itself is
+# tracked because egg_base needs it to exist before setuptools writes anything.
+builds/*
+!builds/.gitkeep
+
 # Distribution / packaging
 .Python
 build/

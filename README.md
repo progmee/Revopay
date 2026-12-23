@@ -42,6 +42,8 @@ Revopay/
 │   ├── test_client.py
 │   └── test_webhook_signature.py
 ├── conftest.py
+├── MANIFEST.in
+├── setup.cfg
 └── setup.py
 ```
 
@@ -53,6 +55,8 @@ Revopay/
 - **`tests/`**: The suite, split by subject — `test_client.py` for request construction, amount conversion and error handling, `test_webhook_signature.py` for the signing scheme and its replay window.
 - **`conftest.py`**: Test fixtures, at the repository root so that `import revopay` resolves while running. `FakeResponse` imitates the handful of `requests.Response` attributes the client touches, and the `recorder` fixture swaps out `requests.request` to record calls and replay queued responses.
 - **`assets/`**: Static resources, with README artwork under `preview/`.
+- **`setup.cfg`**: Packaging and pytest settings, whose main job is to keep generated files out of the source tree — the wheel staging area, the distributions, the egg metadata and the pytest cache are all redirected into `builds/`.
+- **`builds/`**: Everything a build or a test run produces, gitignored except for the empty marker that keeps the directory present. `setup.cfg` points `egg_base` at it, and setuptools requires that directory to exist before it writes there, so it cannot be created on demand.
 
 ### Amounts
 
@@ -197,6 +201,9 @@ python -m pytest -q
 # A single file, or a single test by name
 python -m pytest tests/test_webhook_signature.py -q
 python -m pytest -q -k rotation
+
+# Keep bytecode caches out of the source tree as well
+PYTHONPYCACHEPREFIX=builds/pycache python -m pytest -q
 ```
 
 The suite runs offline: `requests.request` is patched out through the `recorder` fixture, so neither credentials nor network access are needed.
@@ -214,6 +221,9 @@ Every test was checked by reverting the code it covers and confirming the suite 
 ```bash
 # From a clone
 pip install .
+
+# Build the distributions; they land in builds/dist
+python -m build --outdir builds/dist
 
 # Nix / NixOS, without installing anything globally
 nix-shell -p python3 python3Packages.pytest python3Packages.requests python3Packages.iso4217

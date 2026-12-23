@@ -15,8 +15,12 @@ pip install -e '.[dev]'    # editable install with pytest
 python -m pytest -q        # whole suite
 python -m pytest tests/test_webhook_signature.py -q          # one file
 python -m pytest -q -k rotation                              # one test by name
-python -m build            # or: python setup.py sdist bdist_wheel
+python -m build --outdir builds/dist                         # or: python setup.py sdist bdist_wheel
 ```
+
+Generated files belong in `builds/`, never in the project root. `setup.cfg` redirects `build_base`, `egg_base`, both `dist_dir` settings and the pytest cache there; `python -m build` ignores `dist_dir` and needs `--outdir` passed explicitly. Bytecode caches are the one thing a config file cannot move — that takes `PYTHONPYCACHEPREFIX=builds/pycache` in the environment.
+
+`builds/.gitkeep` is tracked on purpose: `egg_base` fails if the directory does not already exist, so it cannot be created lazily.
 
 There is no linter config and no CI.
 
