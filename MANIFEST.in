@@ -1,0 +1,6 @@
+include LICENSE
+include README.md
+
+# setuptools ships tests/ in the sdist but not the fixtures they import,
+# which would make the suite uncollectable for anyone building from it.
+include conftest.py
