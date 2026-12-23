@@ -1,9 +1,11 @@
 import requests
 
 from iso4217 import Currency
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Union
 from enum import Enum
+
+from .exceptions import RevolutAPIException
 
 REVOLUT_PRODUCTION_URL : str = "https://merchant.revolut.com" # Production URL to send requests.
 REVOLUT_SANDBOX_URL : str = "https://sandbox-merchant.revolut.com" # Sandbox URL to send requests within dedicated env.
@@ -29,7 +31,7 @@ class Client():
             id (str): The unique identifier of the order.
         """
 
-        def __init__(self, client : "Client", data : dict) -> "Client":
+        def __init__(self, client : "Client", data : dict) -> None:
             """
             Initializes an Order object with data returned from the API.
 
@@ -115,17 +117,17 @@ class Client():
             self.client._request(
                 "DELETE",
                 f'/api/1.0/webhooks/{self.id}',
-                headers=self.client.POST_HEADERS  # Use POST_HEADERS to include proper authorization and content-type
+                headers=self.client.DELETE_HEADERS  # Authorization only: a DELETE carries no body
             )
 
         def update(self, url: str):
             """
-            Update the webhook's URL and/or events.
+            Update the webhook's URL, keeping its current events.
 
             Sends a PUT request to the Revolut API to modify the webhook.
 
             Args:
-                url (str, optional): New URL for the webhook.
+                url (str): New URL for the webhook.
             """
 
             payload : dict = {
@@ -160,24 +162,29 @@ class Client():
         self.GET_HEADERS = self.POST_HEADERS.copy() # Duplicate headers and remove content type field
         del self.GET_HEADERS['Content-Type'] # Remove key from get headers
 
-    def _to_minor_units(self, amount : Decimal, currency : Currency) -> int:
+    def _to_minor_units(self, amount : Union[Decimal, int, str], currency : Currency) -> int:
         """
         Converts an amount from major currency units to minor units.
 
+        The amount is routed through Decimal(str(...)) so that a float argument
+        cannot lose a minor unit to binary rounding: int(100 * 10.10) yields
+        1009, because 10.10 is not exactly representable as a float.
+
         Args:
-            amount (Decimal): Amount in major units (e.g., 10.50 EUR).
+            amount (Decimal|int|str): Amount in major units (e.g., 10.50 EUR).
             currency (Currency): ISO4217 Currency object.
 
         Returns:
             int: Amount in minor units (e.g., 1050 cents for 10.50 EUR).
         """
 
-        # Decimals for currency
-        multiplier = 10 ** currency.exponent
+        # Shift by the number of decimals the currency defines (2 for EUR, 0 for JPY)
+        minor : Decimal = Decimal(str(amount)).scaleb(currency.exponent)
 
-        return int(multiplier * amount)
+        # Round anything below a minor unit to the nearest one, rather than truncating it
+        return int(minor.to_integral_value(rounding=ROUND_HALF_UP))
 
-    def _request(self, method : str, path : str, headers : str, json : dict = None) -> dict:
+    def _request(self, method : str, path : str, headers : dict, json : dict = None) -> dict:
         """
         Sends a HTTP request to the Revolut API and handles response/errors.
 
@@ -199,13 +206,16 @@ class Client():
 
         # Send request to server
         response = requests.request(method, url, headers=headers, json=json)
-        
-        # Detect JSON decoding error
-        try:
-            data = response.json() # Get dict from response
 
-        except requests.JSONDecodeError:
-            raise Exception("Failed to decode JSON response.")
+        data : dict = {} # A successful DELETE answers '204 No Content', so an empty body is not an error
+
+        if response.content:
+            # Detect JSON decoding error
+            try:
+                data = response.json() # Get dict from response
+
+            except requests.JSONDecodeError:
+                raise Exception("Failed to decode JSON response.")
 
         # Notify about failed requests
         if response.status_code >= 400:
@@ -261,14 +271,11 @@ class Client():
         # Send POST request to create the webhook
         data = self._request("POST", '/api/1.0/webhooks', headers=self.POST_HEADERS, json=payload)
 
-        # Optionally print the response for debugging
-        print(data)
-
         # Return a Webhook object representing the newly created webhook
         return Client.Webhook(self, data)
 
 
-    def create_order(self, amount : Union[Decimal, int], currency : Currency, redirect_url : str):
+    def create_order(self, amount : Union[Decimal, int], currency : Currency, redirect_url : str) -> "Client.Order":
         """
         Creates a new order in the Revolut API.
 
@@ -301,8 +308,8 @@ class Client():
             list[Order]: A list of Order objects.
         """
         
-        # Send POST request to create order
-        data = self._request("GET", "/api/1.0/orders", headers=self.POST_HEADERS)
+        # Send GET request to fetch all orders
+        data = self._request("GET", "/api/1.0/orders", headers=self.GET_HEADERS)
         orders : list[Client.Order] = [Client.Order(self, response) for response in data] # Orders list
 
         return orders

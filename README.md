@@ -5,7 +5,8 @@ A lightweight Python library to interact with the Revolut Merchant API.
 ## Features
 
 * **Merchant API Integration:** Clean Python wrapper for interacting with Revolut's merchant services.
-* **Webhook Validation:** Includes built-in functions like `validate_webhook` to securely verify incoming requests.
+* **Order Management:** Create, retrieve and cancel orders, with amounts converted to minor units through `iso4217.Currency`.
+* **Webhook Validation:** Includes built-in functions like `is_valid_webhook` to securely verify incoming requests.
 * **Lightweight Design:** Minimal dependencies and a straightforward setup for seamless integration.
 
 ## Project Structure
@@ -20,3 +21,110 @@ You can install the package locally using `setup.py`:
 
 ```bash
 pip install .
+```
+
+Requires Python 3.9 or newer.
+
+## Usage
+
+### Client
+
+Create a client with your Merchant API secret key. Pass `sandbox=True` to target the sandbox environment.
+
+```python
+from pyrevolut import Client
+
+client = Client("sk_your_secret_key", sandbox=True)
+```
+
+### Orders
+
+Amounts are given in **major units** (e.g. `10.50` EUR) and converted to minor units automatically, using the exponent of the currency. Pass amounts as `Decimal` or `str` rather than `float` to keep them exact.
+
+```python
+from decimal import Decimal
+from iso4217 import Currency
+
+order = client.create_order(
+    amount=Decimal("10.50"),
+    currency=Currency.eur,
+    redirect_url="https://example.com/thanks",
+)
+
+print(order.id)
+print(order.retrieve())   # latest order data from the API
+
+order.cancel()            # True if the order was pending and is now canceled
+
+orders = client.retrieve_orders()
+```
+
+### Webhooks
+
+```python
+from pyrevolut import Client
+
+webhook = client.create_webhook(
+    "https://example.com/webhook",
+    [
+        Client.Webhook.Events.ORDER_COMPLETED,
+        Client.Webhook.Events.ORDER_AUTHORISED,
+    ],
+)
+
+print(webhook.signing_secret)   # returned only on creation — store it now
+
+webhook.update("https://example.com/new-webhook")
+webhook.delete()
+
+for existing in client.retrieve_webhooks():
+    print(existing.id, existing.url, existing.events)
+```
+
+Available events: `ORDER_COMPLETED`, `ORDER_AUTHORISED`, `ORDER_CANCELED`.
+
+### Verifying webhook payloads
+
+Always verify incoming webhooks before acting on them. `is_valid_webhook` recomputes the HMAC-SHA256 signature over the **raw** request body and rejects requests older than 5 minutes by default.
+
+```python
+from flask import Flask, request, abort
+from pyrevolut import is_valid_webhook
+
+app = Flask(__name__)
+
+@app.post("/webhook")
+def webhook():
+    valid = is_valid_webhook(
+        secret=SIGNING_SECRET,
+        body=request.get_data(),                                # raw bytes, not request.json
+        timestamp=request.headers["Revolut-Request-Timestamp"],
+        signature=request.headers["Revolut-Signature"],
+    )
+
+    if not valid:
+        abort(401)
+
+    event = request.get_json()
+    ...
+    return "", 200
+```
+
+The body must be passed exactly as received: parsing the JSON and re-serializing it changes the bytes and invalidates the signature.
+
+### Error handling
+
+Any response with a status of 400 or above raises `RevolutAPIException`:
+
+```python
+from pyrevolut import RevolutAPIException
+
+try:
+    client.create_order(amount=Decimal("10.50"), currency=Currency.eur, redirect_url=url)
+except RevolutAPIException as error:
+    print(error)   # Revolut API error 401. Unauthorized.
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
