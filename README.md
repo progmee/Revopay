@@ -1,6 +1,8 @@
-# Pyrevolut
+# Revopay
 
-A lightweight Python library to interact with the Revolut Merchant API.
+A lightweight Python library to interact with the **Revolut Merchant API**.
+
+> Unofficial project. Not affiliated with, endorsed by, or connected to Revolut Ltd, nor to RevoPay / Output Services Group.
 
 ## Features
 
@@ -11,7 +13,7 @@ A lightweight Python library to interact with the Revolut Merchant API.
 
 ## Project Structure
 
-* `pyrevolut/` — Core library package and modules.
+* `revopay/` — Core library package and modules.
 * `setup.py` — Installation and distribution configuration script.
 * `LICENSE` — MIT license terms.
 
@@ -32,7 +34,7 @@ Requires Python 3.9 or newer.
 Create a client with your Merchant API secret key. Pass `sandbox=True` to target the sandbox environment.
 
 ```python
-from pyrevolut import Client
+from revopay import Client
 
 client = Client("sk_your_secret_key", sandbox=True)
 ```
@@ -62,7 +64,7 @@ orders = client.retrieve_orders()
 ### Webhooks
 
 ```python
-from pyrevolut import Client
+from revopay import Client
 
 webhook = client.create_webhook(
     "https://example.com/webhook",
@@ -89,7 +91,7 @@ Always verify incoming webhooks before acting on them. `is_valid_webhook` recomp
 
 ```python
 from flask import Flask, request, abort
-from pyrevolut import is_valid_webhook
+from revopay import is_valid_webhook
 
 app = Flask(__name__)
 
@@ -117,7 +119,7 @@ The body must be passed exactly as received: parsing the JSON and re-serializing
 Any response with a status of 400 or above raises `RevolutAPIException`:
 
 ```python
-from pyrevolut import RevolutAPIException
+from revopay import RevolutAPIException
 
 try:
     client.create_order(amount=Decimal("10.50"), currency=Currency.eur, redirect_url=url)
