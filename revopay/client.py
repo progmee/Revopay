@@ -182,8 +182,9 @@ class Client():
         Converts an amount from major currency units to minor units.
 
         The amount is routed through Decimal(str(...)) so that a float argument
-        cannot lose a minor unit to binary rounding: int(100 * 10.10) yields
-        1009, because 10.10 is not exactly representable as a float.
+        cannot lose a minor unit to binary rounding: int(100 * 1.15) yields 114,
+        because 1.15 is not exactly representable as a float and lands just
+        below it.
 
         Args:
             amount (Decimal|int|str): Amount in major units (e.g., 10.50 EUR).

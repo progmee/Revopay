@@ -39,6 +39,12 @@ from revopay import Client
 client = Client("sk_your_secret_key", sandbox=True)
 ```
 
+Every request carries a timeout, `(5, 30)` seconds for connect and read by default. Override it with `timeout=`, as a single value or a `(connect, read)` pair; `timeout=None` waits indefinitely and lets an unresponsive endpoint block the calling thread.
+
+```python
+client = Client("sk_your_secret_key", timeout=10)
+```
+
 ### Orders
 
 Amounts are given in **major units** (e.g. `10.50` EUR) and converted to minor units automatically, using the exponent of the currency. Pass amounts as `Decimal` or `str` rather than `float` to keep them exact.
@@ -126,6 +132,15 @@ try:
 except RevolutAPIException as error:
     print(error)   # Revolut API error 401. Unauthorized.
 ```
+
+## Development
+
+```bash
+pip install -e '.[dev]'
+python -m pytest -q
+```
+
+The suite runs offline: `requests.request` is patched out, so no credentials or network access are needed. Webhook signing is pinned against a digest computed independently with `openssl dgst -sha256 -hmac`, rather than against this library's own output.
 
 ## License
 

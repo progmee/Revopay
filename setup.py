@@ -18,5 +18,8 @@ setup(
     install_requires=[
         'requests>=2.27',  # requests.JSONDecodeError was added in 2.27
         'iso4217',
-    ]
+    ],
+    extras_require={
+        'dev': ['pytest'],
+    }
 )

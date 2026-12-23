@@ -8,16 +8,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-There is no test suite, no linter config, and no CI in this repo.
-
 ```bash
-pip install -e .           # editable install, pulls requests + iso4217
+pip install -e '.[dev]'    # editable install with pytest
+python -m pytest -q        # whole suite
+python -m pytest tests/test_webhook_signature.py -q          # one file
+python -m pytest -q -k rotation                              # one test by name
 python -m build            # or: python setup.py sdist bdist_wheel
 ```
 
-Note: `python`/`pip` are not on PATH in this environment — verify the interpreter exists before claiming a command was run.
+There is no linter config and no CI.
 
-If you add tests, use `pytest` and mock `requests.request` (every API call funnels through `Client._request`, so one patch point covers the whole surface).
+`python` is not on PATH on this machine (NixOS); nothing is installed globally. Run the suite through nix instead, and do not claim a command ran without it:
+
+```bash
+nix-shell -p python3 python3Packages.pytest python3Packages.requests python3Packages.iso4217 \
+  --run 'python -m pytest -q'
+```
+
+Tests patch `revopay.client.requests.request` through the `recorder` fixture in the root `conftest.py`, which records calls and replays queued `FakeResponse` objects. Every API call funnels through `Client._request`, so that one patch point covers the whole surface; `conftest.py` lives at the repo root so that `import revopay` resolves.
+
+Before trusting a green run, revert the fix under test and confirm the test actually fails — the original defects were all unexecuted-path bugs that a passing suite would not have caught.
 
 ## Architecture
 
@@ -28,7 +38,7 @@ Key points when extending:
 - **All HTTP goes through `Client._request(method, path, headers, json)`.** It raises `RevolutAPIException` on status >= 400 and a bare `Exception` on undecodable JSON. An empty response body is tolerated and returns `{}` — `DELETE /api/1.0/webhooks/{id}` answers `204 No Content`. Never call `requests` directly from a new method.
 - **Three header sets are built in `__init__`**: `POST_HEADERS` (full, with `Content-Type`), `GET_HEADERS` (copy without `Content-Type`), `DELETE_HEADERS` (auth only). Pass the matching one explicitly — `_request` has no default.
 - **Two API path families coexist**: orders use `/api/orders`, webhooks and `retrieve_orders` use `/api/1.0/...`. Both are current Revolut paths — don't "normalize" them.
-- **Amounts are converted to minor units** by `Client._to_minor_units` using `iso4217.Currency.exponent`. Public methods take major units (`Decimal`/`int`) plus an `iso4217.Currency`; the API only ever sees integers-as-strings. The conversion goes through `Decimal(str(amount))` and rounds `ROUND_HALF_UP` — do not reintroduce float arithmetic or `int()` truncation here, both silently lose a minor unit (`int(100 * 10.10) == 1009`).
+- **Amounts are converted to minor units** by `Client._to_minor_units` using `iso4217.Currency.exponent`. Public methods take major units (`Decimal`/`int`) plus an `iso4217.Currency`; the API only ever sees integers-as-strings. The conversion goes through `Decimal(str(amount))` and rounds `ROUND_HALF_UP` — do not reintroduce float arithmetic or `int()` truncation here, both silently lose a minor unit (`int(100 * 1.15) == 114`; 4586 of the first 100000 cent amounts truncate this way).
 - **`REVOLUT_API_VERSION`** (`client.py`) is sent as the `Revolut-Api-Version` header on every request and is the single place to bump the pinned API date.
 - Sandbox vs production is a single `sandbox: bool` on the `Client` constructor, selecting between the two module-level URL constants.
 
