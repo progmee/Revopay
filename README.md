@@ -27,6 +27,8 @@ pip install .
 
 Requires Python 3.9 or newer.
 
+The project and distribution are named `Revopay`; the import package is lowercase, so the code reads `from revopay import ...`.
+
 ## Usage
 
 ### Client

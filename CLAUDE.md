@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`revopay` is a small, dependency-light Python wrapper around the **Revolut Merchant API** (orders + webhooks). Published to PyPI as `revopay`; the whole implementation is ~350 lines across four files in `revopay/`.
+`Revopay` is a small, dependency-light Python wrapper around the **Revolut Merchant API** (orders + webhooks). The whole implementation is ~350 lines across four files in `revopay/`.
+
+The capitalization split is deliberate, not an oversight to tidy up: the project, GitHub repo and distribution are `Revopay`, while the import package stays lowercase `revopay/` per PEP 8. PyPI normalizes distribution names case-insensitively (PEP 503), so both spellings resolve to the same project there.
 
 ## Commands
 
