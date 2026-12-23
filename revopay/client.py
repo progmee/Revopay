@@ -12,6 +12,8 @@ REVOLUT_SANDBOX_URL : str = "https://sandbox-merchant.revolut.com" # Sandbox URL
 
 REVOLUT_API_VERSION : str = "2024-09-01" # The version of the Merchant API, specified in YYYY-MM-DD format.
 
+DEFAULT_TIMEOUT : tuple = (5, 30) # Connect and read timeouts, in seconds. requests waits forever without one.
+
 class Client():
     """
     Represents a Revolut Merchant API client for communicating with the server.
@@ -143,10 +145,23 @@ class Client():
                 json=payload
             )
 
-    def __init__(self, secret_key : str, sandbox : bool = False):
+    def __init__(self, secret_key : str, sandbox : bool = False, timeout : Union[float, tuple, None] = DEFAULT_TIMEOUT):
+        """
+        Initializes a client for the Revolut Merchant API.
+
+        Args:
+            secret_key (str): Merchant API secret key.
+            sandbox (bool, optional): Target the sandbox environment instead of production.
+            timeout (float|tuple|None, optional): Timeout applied to every request,
+                either a single value or a (connect, read) pair of seconds. Defaults
+                to (5, 30). None waits indefinitely, which lets an unresponsive
+                endpoint block the calling thread forever.
+        """
+
         AUTHORIZATION = 'Authorization' # Authorization field
 
         self.url = REVOLUT_SANDBOX_URL if sandbox else REVOLUT_PRODUCTION_URL
+        self.timeout = timeout
 
         self.POST_HEADERS : dict = { # Post header pattern
         'Content-Type': 'application/json',
@@ -199,13 +214,14 @@ class Client():
 
         Raises:
             RevolutAPIException: If the API returns an error status code.
+            requests.Timeout: If the request exceeds the client timeout.
             Exception: If JSON decoding fails.
         """
 
         url : str = self.url + path # Combine path and url
 
-        # Send request to server
-        response = requests.request(method, url, headers=headers, json=json)
+        # Send request to server. Without an explicit timeout, requests blocks forever
+        response = requests.request(method, url, headers=headers, json=json, timeout=self.timeout)
 
         data : dict = {} # A successful DELETE answers '204 No Content', so an empty body is not an error
 
